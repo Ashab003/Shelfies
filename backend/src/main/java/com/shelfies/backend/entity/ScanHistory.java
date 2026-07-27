@@ -1,0 +1,40 @@
+package com.shelfies.backend.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "SCAN_HISTORY")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ScanHistory {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "SCAN_ID")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "PRODUCT_ID", nullable = false)
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "USER_ID", nullable = false)
+    private User user;
+
+    @Column(name = "CONFIDENCE", nullable = false)
+    private Double confidence;
+
+    @Column(name = "SCANNED_AT", nullable = false)
+    private LocalDateTime scannedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        scannedAt = LocalDateTime.now();
+    }
+}
