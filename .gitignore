@@ -136,9 +136,9 @@ dist
 .pnp.*
 
 # Backend specific
-backend/.env
-backend/.env.local
-backend/data/
+ai-service/.env
+ai-service/.env.local
+ai-service/data/
 backend/*.db
 
 # Model files (uncomment if you want to exclude large model files)
