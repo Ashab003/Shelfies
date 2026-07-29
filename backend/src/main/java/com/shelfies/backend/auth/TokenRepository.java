@@ -1,6 +1,5 @@
-package com.shelfies.backend.repository;
+package com.shelfies.backend.auth;
 
-import com.shelfies.backend.entity.Token;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 

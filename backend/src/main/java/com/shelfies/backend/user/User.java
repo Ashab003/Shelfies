@@ -1,5 +1,7 @@
-package com.shelfies.backend.entity;
+package com.shelfies.backend.user;
 
+import com.shelfies.backend.entity.Role;
+import com.shelfies.backend.auth.Token;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
@@ -10,7 +12,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "USERS")
@@ -26,8 +27,13 @@ public class User implements UserDetails {
     @Column(name = "USER_ID")
     private Long id;
 
+    // Add this new field
+    @Column(name = "FULL_NAME", length = 100)
+    private String fullName;
+
     @Column(name = "USERNAME", nullable = false, unique = true, length = 50)
     private String username;
+
 
     @Column(name = "EMAIL", nullable = false, unique = true, length = 100)
     private String email;

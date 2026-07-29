@@ -1,6 +1,5 @@
-package com.shelfies.backend.repository;
+package com.shelfies.backend.product;
 
-import com.shelfies.backend.entity.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {

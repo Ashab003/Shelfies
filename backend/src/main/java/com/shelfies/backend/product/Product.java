@@ -1,4 +1,4 @@
-package com.shelfies.backend.entity;
+package com.shelfies.backend.product;
 
 import jakarta.persistence.*;
 import lombok.*;

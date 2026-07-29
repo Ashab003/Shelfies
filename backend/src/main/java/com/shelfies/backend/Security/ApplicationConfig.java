@@ -1,6 +1,6 @@
 package com.shelfies.backend.Security;
 
-import com.shelfies.backend.repository.UserRepository;
+import com.shelfies.backend.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

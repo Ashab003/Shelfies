@@ -1,6 +1,6 @@
 package com.shelfies.backend.Security;
 
-import com.shelfies.backend.repository.TokenRepository;
+import com.shelfies.backend.auth.TokenRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

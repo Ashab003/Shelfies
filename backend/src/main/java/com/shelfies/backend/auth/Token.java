@@ -1,5 +1,6 @@
-package com.shelfies.backend.entity;
+package com.shelfies.backend.auth;
 
+import com.shelfies.backend.user.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

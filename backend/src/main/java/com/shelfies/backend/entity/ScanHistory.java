@@ -1,5 +1,7 @@
 package com.shelfies.backend.entity;
 
+import com.shelfies.backend.product.Product;
+import com.shelfies.backend.user.User;
 import jakarta.persistence.*;
 import lombok.*;
 
