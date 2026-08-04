@@ -65,5 +65,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("USERNAME_ALREADY_EXISTS", ex.getMessage()));
     }
 
+    @ExceptionHandler(ProductNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleProductNotFoundException(
+            ProductNotFoundException ex
+    ){
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse("PRODUCT_NOT_FOUND", ex.getMessage()));
+    }
+
 
 }

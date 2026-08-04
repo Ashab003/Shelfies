@@ -7,7 +7,6 @@ import base64
 import os
 from dotenv import load_dotenv
 from config import config
-from models import db, Product, ScanHistory
 from utils import get_category_from_class_id
 
 # Load environment variables
@@ -21,7 +20,6 @@ env = os.getenv('FLASK_ENV', 'development')
 app.config.from_object(config[env])
 
 # Initialize extensions
-db.init_app(app)
 CORS(app, origins=app.config['CORS_ORIGINS'])
 
 # Load YOLO model
@@ -71,10 +69,20 @@ def get_prediction(image):
 @app.route('/api/detect', methods=['POST'])
 def detect_product():
     """
-    Detect product from image and update inventory
-    
-    Expected JSON: { "image": "base64_encoded_image_data" }
-    Returns: Product details and updated count
+    Detect product from image.
+
+    Expected JSON:
+    {
+        "image": "base64_encoded_image_data"
+    }
+
+    Returns:
+    {
+        "classId": ...,
+        "productName": ...,
+        "category": ...,
+        "confidence": ...
+    }
     """
     try:
         data = request.json
@@ -96,231 +104,34 @@ def detect_product():
         # Get product name and category
         product_name = model.names[class_id]
         category = get_category_from_class_id(class_id)
-        
-        # Update or create product in database
-        product = Product.query.filter_by(name=product_name).first()
-        
-        if product:
-            # Product exists, increment count
-            product.count += 1
-        else:
-            # New product, create entry
-            product = Product(
-                name=product_name,
-                category=category,
-                class_id=class_id,
-                count=1
-            )
-            db.session.add(product)
-        
-        # Commit product changes to get the ID
-        db.session.commit()
-        
-        # Record scan in history
-        scan = ScanHistory(
-            product_id=product.id,
-            confidence=confidence
-        )
-        db.session.add(scan)
-        db.session.commit()
-        
-        print(f"Detected: {product_name} (Confidence: {confidence:.2%}, Count: {product.count})")
-        
+
+        print(f"Detected: {product_name} ({confidence:.2%})")
+
         return jsonify({
-            'success': True,
-            'classId': class_id,
-            'productName': product_name,
-            'category': category,
-            'confidence': round(confidence * 100, 2),  # Return as percentage
-            'currentCount': product.count,
-            'productId': product.id
+            "success": True,
+            "classId": class_id,
+            "productName": product_name,
+            "category": category,
+            "confidence": round(confidence * 100, 2)
         }), 200
-        
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
+
     except Exception as e:
-        db.session.rollback()
-        print(f"Error in detection: {str(e)}")
-        return jsonify({'error': 'Internal server error', 'message': str(e)}), 500
-
-
-@app.route('/api/products', methods=['GET'])
-def get_products():
-    """
-    Get all products from inventory
-    
-    Query params:
-        - category: Filter by category (optional)
-        - search: Search by product name (optional)
-    """
-    try:
-        category = request.args.get('category')
-        search = request.args.get('search')
-        
-        query = Product.query
-        
-        # Apply filters
-        if category:
-            query = query.filter_by(category=category)
-        
-        if search:
-            query = query.filter(Product.name.ilike(f'%{search}%'))
-        
-        # Order by last updated (most recent first)
-        products = query.order_by(Product.last_updated.desc()).all()
-        
+        print(f"Error in detection: {e}")
         return jsonify({
-            'success': True,
-            'count': len(products),
-            'products': [p.to_dict() for p in products]
-        }), 200
-        
-    except Exception as e:
-        print(f"Error fetching products: {str(e)}")
-        return jsonify({'error': 'Failed to fetch products'}), 500
-
-
-@app.route('/api/products/<int:product_id>', methods=['GET'])
-def get_product(product_id):
-    """Get a specific product by ID"""
-    try:
-        product = Product.query.get_or_404(product_id)
-        return jsonify({
-            'success': True,
-            'product': product.to_dict()
-        }), 200
-    except Exception as e:
-        return jsonify({'error': 'Product not found'}), 404
-
-
-@app.route('/api/products/<int:product_id>', methods=['PUT'])
-def update_product(product_id):
-    """
-    Update product details
-    
-    Expected JSON: { "count": 10 } or { "name": "New Name" }
-    """
-    try:
-        product = Product.query.get_or_404(product_id)
-        data = request.json
-        
-        # Update allowed fields
-        if 'count' in data:
-            product.count = max(0, int(data['count']))  # Ensure non-negative
-        
-        if 'name' in data:
-            product.name = data['name']
-        
-        db.session.commit()
-        
-        print(f"Updated product: {product.name} (Count: {product.count})")
-        
-        return jsonify({
-            'success': True,
-            'product': product.to_dict()
-        }), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        print(f"Error updating product: {str(e)}")
-        return jsonify({'error': 'Failed to update product'}), 500
-
-
-@app.route('/api/stats', methods=['GET'])
-def get_stats():
-    """
-    Get inventory statistics
-    
-    Returns:
-        - Total product count (sum of all counts)
-        - Unique products
-        - Number of categories
-        - Low stock items
-        - Scans today
-    """
-    try:
-        from sqlalchemy import func
-        from datetime import datetime, timedelta
-        
-        # Total products (sum of all counts)
-        total_count = db.session.query(func.sum(Product.count)).scalar() or 0
-        
-        # Unique products
-        unique_products = Product.query.count()
-        
-        # Categories
-        categories = db.session.query(Product.category).distinct().count()
-        
-        # Low stock items (count <= 5)
-        low_stock_threshold = 5
-        low_stock = Product.query.filter(Product.count <= low_stock_threshold).count()
-        
-        # Scans today
-        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-        scans_today = ScanHistory.query.filter(ScanHistory.scanned_at >= today_start).count()
-        
-        return jsonify({
-            'success': True,
-            'stats': {
-                'totalProducts': int(total_count),
-                'uniqueProducts': unique_products,
-                'categories': categories,
-                'lowStock': low_stock,
-                'scannedToday': scans_today
-            }
-        }), 200
-        
-    except Exception as e:
-        print(f"Error fetching stats: {str(e)}")
-        return jsonify({'error': 'Failed to fetch statistics'}), 500
-
-
-@app.route('/api/history', methods=['GET'])
-def get_scan_history():
-    """
-    Get scan history with optional filters
-    
-    Query params:
-        - limit: Number of records (default: 50)
-        - product_id: Filter by product
-    """
-    try:
-        limit = int(request.args.get('limit', 50))
-        product_id = request.args.get('product_id')
-        
-        query = ScanHistory.query
-        
-        if product_id:
-            query = query.filter_by(product_id=int(product_id))
-        
-        scans = query.order_by(ScanHistory.scanned_at.desc()).limit(limit).all()
-        
-        return jsonify({
-            'success': True,
-            'count': len(scans),
-            'history': [s.to_dict() for s in scans]
-        }), 200
-        
-    except Exception as e:
-        print(f"Error fetching history: {str(e)}")
-        return jsonify({'error': 'Failed to fetch scan history'}), 500
-
+            "error": "Internal server error",
+            "message": str(e)
+        }), 500
 
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Health check endpoint"""
     return jsonify({
-        'status': 'healthy',
-        'database': 'connected',
-        'model': 'loaded',
-        'classes': len(model.names)
+        "status": "healthy",
+        "model": "loaded",
+        "classes": len(model.names)
     }), 200
 
 
-# Create database tables on first run
-with app.app_context():
-    db.create_all()
-    print("Database tables ready")
 
 
 if __name__ == '__main__':

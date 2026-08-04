@@ -1,4 +1,4 @@
-package com.shelfies.backend.entity;
+package com.shelfies.backend.history;
 
 import com.shelfies.backend.product.Product;
 import com.shelfies.backend.user.User;
