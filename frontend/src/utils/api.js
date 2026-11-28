@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-// Get API URL from environment variable or use default
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+// Get API URL from environment variable or use default (Spring Boot backend on 8081)
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api';
 
 // Create axios instance with default config
 const apiClient = axios.create({
@@ -9,8 +9,19 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000, // 30 second timeout for image processing
+  timeout: 40000, // 40s: a bit more than the backend's 30s timeout to Python, so we get its error message instead
 });
+
+// Spring Boot errors look like { code, message }; validation errors look like { field: "message" }
+function getErrorMessage(error, fallback) {
+  const data = error.response?.data;
+  if (data?.message) return data.message;
+  if (data && typeof data === 'object') {
+    const firstFieldError = Object.values(data)[0];
+    if (typeof firstFieldError === 'string') return firstFieldError;
+  }
+  return fallback;
+}
 
 // Add request interceptor for debugging
 apiClient.interceptors.request.use(
@@ -47,12 +58,12 @@ export const api = {
    */
   detectProduct: async (imageData) => {
     try {
-      const response = await apiClient.post('/detect', {
+      const response = await apiClient.post('/ai/detect', {
         image: imageData
       });
       return response.data;
     } catch (error) {
-      throw new Error(error.response?.data?.error || 'Failed to detect product');
+      throw new Error(getErrorMessage(error, 'Failed to detect product'));
     }
   },
 
@@ -95,7 +106,7 @@ export const api = {
       const response = await apiClient.put(`/products/${productId}`, data);
       return response.data;
     } catch (error) {
-      throw new Error('Failed to update product');
+      throw new Error(getErrorMessage(error, 'Failed to update product'));
     }
   },
 

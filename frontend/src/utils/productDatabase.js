@@ -47,10 +47,11 @@ function notifyListeners() {
 export async function initializeProducts() {
   try {
     console.log('Fetching products from backend...');
-    const response = await api.getProducts();
-    
-    if (response.success && response.products) {
-      productsCache = response.products.map(product => ({
+    // Spring Boot returns the product list directly: [ {id, name, ...}, ... ]
+    const products = await api.getProducts();
+
+    if (Array.isArray(products)) {
+      productsCache = products.map(product => ({
         id: product.id,
         name: product.name,
         category: product.category,

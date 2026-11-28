@@ -27,10 +27,9 @@ export default function Dashboard() {
   const loadStats = async () => {
     try {
       setLoading(true);
-      const response = await api.getStats();
-      if (response.success) {
-        setStats(response.stats);
-      }
+      // Spring Boot returns the stats object directly: { totalProducts, categories, lowStock, scannedToday, ... }
+      const stats = await api.getStats();
+      setStats(stats);
       setError(null);
     } catch (err) {
       console.error('Failed to load stats:', err);

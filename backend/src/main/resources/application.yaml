@@ -25,6 +25,10 @@ ai:
     url: ${AI_SERVICE_URL:http://localhost:5000/api/detect}
     health-url: ${AI_SERVICE_HEALTH_URL:http://localhost:5000/api/health}
 
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost}
+
 # Custom application variables (Root level)
 application:
   security:

@@ -7,14 +7,14 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-// One product as the frontend sees it
+//One product as the frontend sees it
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductResponseDTO {
 
-    private Long productId;
+    private Long id;
     private String name;
     private String category;
     private Integer classId;

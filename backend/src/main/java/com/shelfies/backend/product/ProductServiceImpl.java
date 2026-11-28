@@ -79,7 +79,7 @@ public class ProductServiceImpl implements ProductService {
     private ProductResponseDTO mapToResponse(Product product) {
 
         return ProductResponseDTO.builder()
-                .productId(product.getId())
+                .id(product.getId())
                 .name(product.getName())
                 .category(product.getCategory())
                 .classId(product.getClassId())
