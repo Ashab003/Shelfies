@@ -21,9 +21,10 @@ public class ApplicationConfig {
 
 
     //we are telling spring how to find a user in database
+    //searches username OR email, so login works with either one (before, email login always failed)
     @Bean
     public UserDetailsService userDetailsService(){
-        return username -> userRepository.findByUsername(username)
+        return usernameOrEmail -> userRepository.findByUsernameOrEmail(usernameOrEmail, usernameOrEmail)
                 .orElseThrow(()->new UsernameNotFoundException("User not found"));
     }
 

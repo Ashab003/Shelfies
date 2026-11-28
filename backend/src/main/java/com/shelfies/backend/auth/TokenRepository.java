@@ -18,4 +18,6 @@ public interface TokenRepository extends JpaRepository<Token, Long> {
     List<Token> getAllValidTokensByUser(Long userId);
 
     Optional<Token> findByToken(String Token);
+
+    void deleteByUserId(Long userId);
 }

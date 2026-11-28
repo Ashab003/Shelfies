@@ -60,5 +60,6 @@ public class User implements UserDetails {
     }
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @Builder.Default
     private List<Token> tokens = new ArrayList<>();
 }

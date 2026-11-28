@@ -9,80 +9,61 @@ import com.shelfies.backend.exception.EmailAlreadyExistsException;
 import com.shelfies.backend.exception.UserNameAlreadyExists;
 import com.shelfies.backend.user.User;
 import com.shelfies.backend.user.UserRepository;
-import com.shelfies.backend.user.UserService;
+import com.shelfies.backend.user.dto.UserResponseDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
 
     private final UserRepository userRepository;
-    private final UserService userService;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final TokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public Optional<User> registerUser(UserRegisterRequestDTO userRegisterDTO){
-        //create new user
-        User user = new User();
+    //creates a new user with role USER, after checking username and email are free
+    public UserResponseDTO registerUser(UserRegisterRequestDTO userRegisterDTO){
 
-        user.setFullName(userRegisterDTO.getFullName());
-        //set its credentials
-        if(userRepository.existsByEmail(userRegisterDTO.getUsername())){
+        //was existsByEmail(username) before, so duplicate usernames were never caught
+        if(userRepository.existsByUsername(userRegisterDTO.getUsername())){
             throw new UserNameAlreadyExists("username already exists");
         }
-        else{
-            user.setUsername(userRegisterDTO.getUsername());
-        }
-
-
 
         if(userRepository.existsByEmail(userRegisterDTO.getEmail())){
             throw new EmailAlreadyExistsException("User with this email already exists");
-        }else{
-            user.setEmail(userRegisterDTO.getEmail());
         }
 
+        User user = new User();
+        user.setFullName(userRegisterDTO.getFullName());
+        user.setUsername(userRegisterDTO.getUsername());
+        user.setEmail(userRegisterDTO.getEmail());
         user.setPassword(passwordEncoder.encode(userRegisterDTO.getPassword()));
-
         user.setRole(Role.USER);
 
-        //save user to repository
         userRepository.save(user);
-        return Optional.of(user);
+
+        //return a DTO, not the entity, so the password hash is never sent back
+        return UserResponseDTO.from(user);
     }
 
+    //checks username or email and password, then gives the user a fresh JWT, revoking older tokens
     public LoginResponseDTO loginUser(LoginRequestDTO loginRequestDTO){
 
-        //authenticate user password
-        authenticationManager.authenticate(
+        Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequestDTO.getUsernameOrEmail(), loginRequestDTO.getPassword())
         );
 
+        User user = (User) authentication.getPrincipal();
 
-        //get that user
-        User user = userService.getUserByUsernameOrEmail(loginRequestDTO.getUsernameOrEmail());
-
-        //get that user if it exists
-        var userDetails =
-                loadUserByUsername(
-                        loginRequestDTO.getUsernameOrEmail()
-                );
-
-
-        //provide user with jwt token
-        var jwtToken = jwtService.generateToken(userDetails);
+        var jwtToken = jwtService.generateToken(user);
         revokeAllUserToken(user);
         saveUserToken(jwtToken, user);
 
@@ -91,12 +72,6 @@ public class AuthenticationService {
                 "Login Successful"
         );
 
-    }
-
-    public UserDetails loadUserByUsername(String usernameOrEmail) {
-        //fetch the user from the repository
-        return userRepository.findByUsernameOrEmail(usernameOrEmail, usernameOrEmail)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
     private void revokeAllUserToken(User user){
@@ -116,6 +91,7 @@ public class AuthenticationService {
 
     }
 
+    //stores the new token in the DB so the filter can check it isn't revoked
     private void saveUserToken(String jwtToken, User user) {
         var token = Token.builder()
                 .token(jwtToken)

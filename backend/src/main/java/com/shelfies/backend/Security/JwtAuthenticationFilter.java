@@ -1,6 +1,7 @@
 package com.shelfies.backend.Security;
 
 import com.shelfies.backend.auth.TokenRepository;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -51,22 +53,37 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if(authHeader == null || !authHeader.startsWith("Bearer ")){
 
             //if the header is missing then doFilterInternal will be like not my problem and
-            // then pass it to springs default filter which will catch it and reject it with a 403 Forbidden
+            //then pass it to springs default filter which will catch it and reject it with a 403 Forbidden
             filterChain.doFilter(request,response);
             return;
         }
 
         JwtToken = authHeader.substring(7); // bearer <token> //takes the string after "bearer", basically extracts the token
 
-        username = jwtService.extractUsername(JwtToken);
-        //extracts username from the token
+        //an expired or fake or broken token makes the JWT library throw.
+        //treat the request as "not logged in",
+        //protected ones get 401 from the entry point in SpringSecurity
+        try {
+            username = jwtService.extractUsername(JwtToken);
+        } catch (JwtException | IllegalArgumentException e) {
+            System.out.println("INVALID TOKEN: " + e.getMessage());
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         //DEBUG PRINT
         System.out.println("TOKEN USERNAME = " + username);
 
         //double-checking that username and current request have not been authenticated somehow
         if(username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            UserDetails userDetails;
+            try {
+                userDetails = this.userDetailsService.loadUserByUsername(username);
+            } catch (UsernameNotFoundException e) {
+                //token is for a user that no longer exists, so treat as not logged in
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             //checking if this token is valid
             // checking if it belongs this to this user, and
