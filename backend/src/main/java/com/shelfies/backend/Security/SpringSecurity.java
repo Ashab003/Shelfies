@@ -38,7 +38,10 @@ public class SpringSecurity {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/api/products/**",
-                                "/api/ai/**"
+                                "/api/ai/**",
+                                "/api/history/**",
+                                "/api/stats",
+                                "/api/health"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

@@ -73,5 +73,18 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("PRODUCT_NOT_FOUND", ex.getMessage()));
     }
 
+    // 400 when the image has no recognizable product in it
+    @ExceptionHandler(NoProductDetectedException.class)
+    public ResponseEntity<ErrorResponse> handleNoProductDetected(NoProductDetectedException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse("NO_PRODUCT_DETECTED", ex.getMessage()));
+    }
+
+    // 503 when the Python AI service is down or broken
+    @ExceptionHandler(AIServiceException.class)
+    public ResponseEntity<ErrorResponse> handleAIServiceException(AIServiceException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse("AI_SERVICE_ERROR", ex.getMessage()));
+    }
 
 }

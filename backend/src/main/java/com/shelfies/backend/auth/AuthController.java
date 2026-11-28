@@ -39,7 +39,6 @@ public class AuthController {
     //---------------------------------------------------------------------------------------
 
 
-
     @GetMapping("/me")
     public ResponseEntity<FullNameResponseDTO> currentUser() {
         return ResponseEntity.ok(

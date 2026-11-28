@@ -5,6 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
+// One product as the frontend sees it
 @Data
 @Builder
 @NoArgsConstructor
@@ -16,4 +19,6 @@ public class ProductResponseDTO {
     private String category;
     private Integer classId;
     private Integer count;
+    private LocalDateTime createdAt;
+    private LocalDateTime lastUpdated;
 }

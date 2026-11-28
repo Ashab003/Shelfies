@@ -17,10 +17,8 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping
-    public ResponseEntity<List<ProductResponseDTO>> getAllProducts() {
-
-        return ResponseEntity.ok(productService.getAllProducts());
-
+    public ResponseEntity<List<ProductResponseDTO>> getAllProducts(@RequestParam(required = false) String category, @RequestParam(required = false) String search) {
+        return ResponseEntity.ok(productService.getAllProducts(category, search));
     }
 
     @GetMapping("/{id}")
@@ -30,6 +28,7 @@ public class ProductController {
 
     }
 
+    //manually set the stock count
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponseDTO> updateProduct(
             @PathVariable Long id,
@@ -39,6 +38,7 @@ public class ProductController {
 
     }
 
+    //removes the product and its scan history
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
 

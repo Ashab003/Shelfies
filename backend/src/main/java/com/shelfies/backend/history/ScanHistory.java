@@ -26,7 +26,7 @@ public class ScanHistory {
     private Product product;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "USER_ID", nullable = false)
+    @JoinColumn(name = "USER_ID")   // nullable for now: the frontend has no login yet, so scans can be anonymous
     private User user;
 
     @Column(name = "CONFIDENCE", nullable = false)
