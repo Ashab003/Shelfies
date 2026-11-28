@@ -1,22 +1,35 @@
+# Runs the whole app with one command:  docker compose up --build -d
+# Then open http://localhost
+#
+#   browser ──> frontend (nginx :80) ──/api──> backend (Spring Boot :8081) ──> ai-service (Flask :5000)
+#                                                     │
+#                                                     └──> Neon PostgreSQL (cloud, not a container)
+#
+# Before the first run: copy backend/.env.example to backend/.env and fill in your Neon + JWT values.
+
 services:
+  ai-service:
+    build: ./ai-service
+    restart: unless-stopped
+    # no "ports:" on purpose: only the backend talks to it, inside Docker's network
+
   backend:
-    build:
-      context: ai-service
-    ports:
-      - "5000:5000"
-    volumes:
-      - ./backend/data:/app/data
-      - ./backend/models:/app/models
+    build: ./backend
+    env_file:
+      - ./backend/.env            # DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET
     environment:
-      - FLASK_ENV=production
-      - DATABASE_URL=sqlite:////app/data/inventory.db
-      - MODEL_PATH=/app/models/best.pt
-      - CORS_ORIGINS=http://localhost,http://localhost:5173
+      # inside Docker, "localhost" is the container itself, so we use the service name instead
+      AI_SERVICE_URL: http://ai-service:5000/api/detect
+      AI_SERVICE_HEALTH_URL: http://ai-service:5000/api/health
+      CORS_ORIGINS: http://localhost
+    ports:
+      - "8081:8081"               # optional: lets you use Postman/Swagger on http://localhost:8081
+    depends_on:
+      - ai-service
     restart: unless-stopped
 
   frontend:
-    build:
-      context: ./frontend
+    build: ./frontend
     ports:
       - "80:80"
     depends_on:

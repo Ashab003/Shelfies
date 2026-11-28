@@ -1,9 +1,11 @@
 # 🛒 Shelfies - AI-Powered Inventory Management System
 
-An intelligent inventory management system that uses **YOLOv8 object detection** to automatically identify and track products through image scanning.
+An inventory management system that uses **YOLOv8 object detection** to identify products from a photo and keep stock counts up to date automatically.
 
-![Tech Stack](https://img.shields.io/badge/Python-3.12-blue)
-![Flask](https://img.shields.io/badge/Flask-3.0-green)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-6db33f)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791)
+![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![React](https://img.shields.io/badge/React-18.3-61dafb)
 ![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-orange)
 
@@ -12,240 +14,254 @@ An intelligent inventory management system that uses **YOLOv8 object detection**
 ## 🌟 Features
 
 - **AI-Powered Detection** - Custom-trained YOLOv8 model recognizes 294 different products
-- **Real-Time Analytics** - Interactive dashboard with charts and statistics
-- **Persistent Storage** - SQLite database for reliable data management
-- **Smart Search** - Filter and search products by name or category
-- **Inventory Tracking** - Monitor stock levels and scan history
+- **User Accounts** - Sign up / log in with JWT authentication; every scan is linked to the user who made it
+- **Real-Time Analytics** - Dashboard with total stock, categories, low-stock alerts and scans today
+- **Cloud Database** - PostgreSQL on Neon, reachable from any machine
+- **Smart Search** - Filter products by category or name
+- **Scan History** - Every scan is stored with confidence, time and user
 - **13 Product Categories** - Organized classification system
-- **RESTful API** - Clean API design for easy integration
+- **Docker Support** - Whole app runs with one command
 
 ---
 
 ## 🏗️ Architecture
+
 ```
-┌─────────────────┐         ┌──────────────────┐         ┌─────────────┐
-│   React UI      │ ──────> │   Flask API      │ ──────> │  YOLOv8     │
-│  (Frontend)     │ <────── │   (Backend)      │ <────── │   Model     │
-└─────────────────┘         └──────────────────┘         └─────────────┘
-                                     │
-                                     ▼
-                            ┌─────────────────┐
-                            │  SQLite DB      │
-                            │  (Persistence)  │
-                            └─────────────────┘
+┌──────────────┐  JWT   ┌──────────────────────┐  HTTP   ┌──────────────────┐
+│   React UI   │ ─────> │  Spring Boot backend │ ──────> │  Python AI       │
+│  (frontend)  │ <───── │  (REST API, auth,    │ <────── │  service (Flask  │
+│   :5173      │        │   business logic)    │         │  + YOLOv8) :5000 │
+└──────────────┘        │       :8081          │         └──────────────────┘
+                        └──────────┬───────────┘
+                                   ▼
+                        ┌──────────────────────┐
+                        │  PostgreSQL (Neon)   │
+                        └──────────────────────┘
+```
+
+- **Frontend** only talks to the Spring Boot backend.
+- **Backend** owns everything: users, login, products, scan history, stats. When an image is scanned it asks the AI service *what* the product is, then updates the database itself.
+- **AI service** only does detection: image in, `{ productName, category, confidence }` out. It has no database.
+
+### What happens on a scan
+```
+POST /api/ai/detect { image }        (with "Authorization: Bearer <token>")
+  1. backend sends the image to the AI service  -> "Nestle Koko Krunch Chocolate", Cereals, 57%
+  2. backend finds the product (or creates it) and adds 1 to its count
+  3. backend saves a scan_history row linked to the logged-in user
+  <- { productName, category, confidence, currentCount }
 ```
 
 ---
 
 ## 🚀 Tech Stack
 
-### **Backend**
-- **Flask** - Lightweight web framework
-- **SQLAlchemy** - Database ORM
-- **YOLOv8** (Ultralytics) - Object detection model
-- **Pillow** - Image processing
-- **SQLite** - Database
-- **uv** - Dependency management
-
-### **Frontend**
-- **React** - UI framework
-- **Tailwind CSS** - Styling
-- **Chart.js** - Data visualization
-- **Axios** - HTTP client
-- **Vite** - Build tool
-
-### **AI/ML**
-- **YOLOv8** - Custom-trained on 294 product classes
-- **NumPy** - Numerical operations
+| Part | Tech |
+|---|---|
+| **Backend** | Java 21, Spring Boot 4.1 (Web MVC, Data JPA, Security, Validation), JWT (jjwt), Lombok, springdoc / Swagger |
+| **Database** | PostgreSQL on [Neon](https://neon.tech) (tables are created automatically by Hibernate) |
+| **AI service** | Python 3.12, Flask, Ultralytics YOLOv8, PyTorch 2.5 (CPU), Pillow |
+| **Frontend** | React 18, Vite, Tailwind CSS, Chart.js, Axios |
+| **Deployment** | Docker, Docker Compose, nginx |
 
 ---
 
-## 📦 Installation
+## 📦 Running locally (without Docker)
 
-### **Prerequisites**
-- Python 3.12+
-- Node.js 18+
-- pip & npm
+You run 3 things, each in its own terminal: **backend**, **AI service**, **frontend**.
 
-### **1. Clone the Repository**
-```bash
-git clone https://github.com/nxd010/Shelfies.git
-cd shelfies
+### Prerequisites
+- **Java 21** (IntelliJ can download it for you)
+- **Python 3.12** (exactly 3.12: `numpy 1.26.4` does not install on 3.13+). Tick *"Add Python to PATH"* when installing.
+- **Node.js 18+**
+- A free **Neon** project (https://neon.tech)
+
+### 1. Database (Neon)
+Create a project on Neon. No tables needed: Spring Boot creates them on its first start.
+
+From the Neon dashboard copy the connection string. It looks like:
 ```
+postgresql://neondb_owner:PASSWORD@ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require
+```
+Java needs it in **JDBC form**, with the user and password split out:
+```
+DB_URL=jdbc:postgresql://ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require
+DB_USERNAME=neondb_owner
+DB_PASSWORD=PASSWORD
+```
+(add `jdbc:` in front, remove `user:password@`, keep `?sslmode=require`, drop `&channel_binding=require`)
 
-### **2. Backend Setup**
-```bash
-# Navigate to backend
+### 2. Backend (Spring Boot)
+```powershell
 cd backend
+copy .env.example .env      # then fill in DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET
+.\mvnw spring-boot:run
+```
+Or run `ShelfiesBackendApplication` from IntelliJ. Either put the values in `backend/.env` (make sure the run configuration's **working directory** is the `backend` folder) or add them as environment variables in the run configuration.
 
-# Create virtual environment (uv recommended)
-uv venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install dependencies
-uv add -r requirements.txt
-
-# Set up environment variables
-cp .env.example .env
-# Edit .env if needed
-
-# Initialize database
-uv run python init_db.py
-
-# Run the server
-uv run python app.py
+`JWT_SECRET` must be a Base64 string of at least 32 bytes. Generate one in PowerShell:
+```powershell
+[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))
 ```
 
-Backend will run on **http://localhost:5000**
+Ready when you see `Started ShelfiesBackendApplication`. Runs on **http://localhost:8081**.
 
-### **3. Frontend Setup**
-```bash
-# Navigate to frontend (in a new terminal)
+### 3. AI service (Python)
+First time only:
+```powershell
+cd ai-service
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+Every time:
+```powershell
+cd ai-service
+.venv\Scripts\python.exe app.py
+```
+(or `.venv\Scripts\activate` and then `python app.py`; on macOS/Linux: `source .venv/bin/activate`)
+
+Ready when you see `Model loaded with 294 classes`. Runs on **http://localhost:5000**.
+
+### 4. Frontend (React)
+```powershell
 cd frontend
-
-# Install dependencies
-npm install
-
-# Set up environment variables
-cp .env.example .env
-# Edit .env if needed (set VITE_API_URL=http://localhost:5000/api)
-
-# Run development server
+npm install        # first time only
 npm run dev
 ```
+Open **http://localhost:5173**, sign up, and start scanning.
 
-Frontend will run on **http://localhost:5173**
-
-
----
-
-## 🐳 Docker Support
-
-You can run the entire application using Docker Compose.
-
-### **Prerequisites**
-- Docker and Docker Compose installed
-
-### **Run with Docker**
-```bash
-# Build and start services
-docker compose up --build -d
-
-# View logs
-docker compose logs -f
-
-# Stop services
-docker compose down
+### Check everything is connected
+Open http://localhost:8081/api/health:
+```json
+{"status":"healthy","database":"connected","aiService":"up"}
 ```
 
-The application will be available at:
-- **Frontend:** http://localhost
-- **Backend API:** http://localhost:5000
-
 ---
 
-## 🎯 Usage
+## 🐳 Running with Docker
 
-### **1. Access the Application**
-Open your browser and navigate to `http://localhost:5173`
+One command starts the AI service, backend and frontend. The database stays on Neon.
 
-### **2. Scan Products**
-- Go to the **Scanning** page
-- Upload an image of a product or use your webcam
-- Click **Process Image**
-- The system will detect the product and update inventory automatically
+1. Create `backend/.env` from `backend/.env.example` (same values as above).
+2. Start Docker Desktop, then from the project root:
+```powershell
+docker compose up --build -d
+```
+3. Open **http://localhost**
 
-### **3. View Dashboard**
-- See real-time statistics (total products, categories, low stock alerts)
-- View category distribution chart
-- Monitor recently scanned products
+```powershell
+docker compose logs -f backend    # see logs of one service
+docker compose down               # stop everything
+```
 
-### **4. Manage Inventory**
-- Navigate to **Database** page
-- Search and filter products
-- View current stock levels
-- Manually adjust counts if needed
+In Docker, nginx serves the React app and forwards `/api/...` to the backend container, so the browser only ever talks to `http://localhost`. The AI service is not exposed outside Docker; only the backend can reach it. The backend is still published on port 8081 for Postman / Swagger.
+
+> The first build takes a while (Maven dependencies, PyTorch). Later builds use the cache.
 
 ---
 
 ## 🔌 API Endpoints
 
-### **Product Detection**
-```http
-POST /api/detect
-Content-Type: application/json
+Base URL: `http://localhost:8081/api`. Interactive docs: **http://localhost:8081/swagger-ui/index.html**
 
-{
-  "image": "base64_encoded_image_data"
-}
+🔒 = needs `Authorization: Bearer <token>` (get the token from `/auth/login`)
+
+### Auth
+| Method | Endpoint | Body | Description |
+|---|---|---|---|
+| POST | `/auth/register-user` | `{fullName, username, email, password}` | Create an account (password ≥ 8 chars) |
+| POST | `/auth/login` | `{usernameOrEmail, password}` | Returns `{token, message}` |
+| GET 🔒 | `/auth/me` | | Full name of the logged-in user |
+| POST 🔒 | `/auth/logout` | | Revokes the current token |
+
+### Scanning & inventory
+| Method | Endpoint | Description |
+|---|---|---|
+| POST 🔒 | `/ai/detect` | Body `{image: "<base64>"}`. Detects the product, adds 1 to its count, saves the scan |
+| GET 🔒 | `/products?category=&search=` | All products, both filters optional |
+| GET 🔒 | `/products/{id}` | One product |
+| PUT 🔒 | `/products/{id}` | Body `{count: 10}`, manually set the stock count |
+| DELETE 🔒 | `/products/{id}` | Delete a product and its scan history |
+| GET 🔒 | `/history?limit=50&productId=` | Latest scans, newest first |
+| GET 🔒 | `/stats` | `{totalProducts, uniqueProducts, categories, lowStock, scannedToday}` |
+| GET | `/health` | Status of backend, database and AI service |
+
+### Admin (role `ADMIN`)
+| Method | Endpoint | Description |
+|---|---|---|
+| GET 🔒 | `/users/all` | List users (never includes passwords) |
+| DELETE 🔒 | `/users/{id}` | Delete a user (their scans are kept, unlinked) |
+
+New users always get role `USER`. To make someone admin, run in Neon's SQL editor and log in again:
+```sql
+UPDATE users SET role = 'ADMIN' WHERE username = 'your_username';
 ```
 
-### **Get All Products**
-```http
-GET /api/products
-GET /api/products?category=Snacks
-GET /api/products?search=cola
-```
-
-### **Get Statistics**
-```http
-GET /api/stats
-```
-
-### **Update Product**
-```http
-PUT /api/products/{id}
-Content-Type: application/json
-
-{
-  "count": 10
-}
-```
-
-### **Scan History**
-```http
-GET /api/history?limit=50
-```
-
-### **Health Check**
-```http
-GET /api/health
-```
+### Error format
+Errors come back as `{ "code": "...", "message": "..." }` with a proper status:
+`400` invalid input / no product detected · `401` not logged in or wrong password · `403` not allowed · `404` not found · `409` username/email taken · `503` AI service down.
+Validation errors return `{ "field": "message" }`.
 
 ---
 
 ## 🗂️ Project Structure
 ```
 shelfies/
-├── backend/
-│   ├── app.py              # Main Flask application
-│   ├── models.py           # Database models
-│   ├── config.py           # Configuration management
-│   ├── utils.py            # Helper functions
-│   ├── init_db.py          # Database initialization
-│   ├── requirements.txt    # Python dependencies
-│   ├── .env.example        # Environment template
-│   ├── data/               # SQLite database (auto-generated)
-│   └── models/
-│       └── best.pt         # YOLOv8 trained model
+├── backend/                         # Spring Boot (Java 21)
+│   ├── src/main/java/com/shelfies/backend/
+│   │   ├── ai/                      # /api/ai/detect: calls the Python service, saves the scan
+│   │   ├── auth/                    # register, login, JWT token entity
+│   │   ├── user/                    # users, admin endpoints
+│   │   ├── product/                 # products CRUD + filters
+│   │   ├── history/                 # scan history
+│   │   ├── stats/                   # dashboard numbers
+│   │   ├── health/                  # /api/health
+│   │   ├── Security/                # Spring Security config, JWT filter, logout
+│   │   ├── config/                  # RestTemplate, CORS
+│   │   └── exception/               # custom exceptions + GlobalExceptionHandler
+│   ├── src/main/resources/application.yaml
+│   ├── .env.example                 # template for backend/.env (git-ignored)
+│   ├── Dockerfile
+│   └── pom.xml
 │
-├── frontend/
+├── ai-service/                      # Python, detection only
+│   ├── app.py                       # /api/detect, /api/health
+│   ├── utils.py                     # class id -> category mapping
+│   ├── config.py
+│   ├── models/best.pt               # trained YOLOv8 model (294 classes)
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── frontend/                        # React + Vite
 │   ├── src/
-│   │   ├── components/     # React components
-│   │   ├── pages/          # Page components
-│   │   ├── utils/          # Utility functions
-│   │   └── App.jsx         # Main app component
-│   ├── package.json        # Node dependencies
-│   └── .env.example        # Environment template
+│   │   ├── pages/                   # Login, Signup, Dashboard, Scanning, Database
+│   │   ├── components/              # Sidebar, charts, product list
+│   │   ├── utils/api.js             # all backend calls (adds the JWT automatically)
+│   │   ├── utils/auth.js            # token storage
+│   │   └── App.jsx
+│   ├── nginx.conf                   # used in Docker
+│   └── Dockerfile
 │
-└── README.md               # This file
+├── docker-compose.yml
+└── README.md
+```
+
+---
+
+## 📊 Database Schema
+
+Created automatically by Hibernate (`ddl-auto: update`).
+
+```
+users         (user_id PK, full_name, username UNIQUE, email UNIQUE, password [bcrypt], role, created_at)
+token         (id PK, token, token_type, expired, revoked, userid FK -> users)
+products      (product_id PK, name UNIQUE, category, class_id, count, created_at, last_updated)
+scan_history  (scan_id PK, product_id FK -> products, user_id FK -> users [nullable], confidence, scanned_at)
 ```
 
 ---
 
 ## 🎓 Product Categories
-
-The system classifies products into 13 categories:
 
 1. 🐟 Seafood & Meat Products
 2. 🥛 Dairy & Milk Products
@@ -265,178 +281,79 @@ The system classifies products into 13 categories:
 
 ## 🔧 Configuration
 
-### **Backend Configuration** (`backend/.env`)
-```bash
-# Flask settings
-FLASK_DEBUG=True
-SECRET_KEY=your-secret-key
+### Backend (`backend/.env` or environment variables)
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DB_URL` | ✅ | | JDBC URL, e.g. `jdbc:postgresql://HOST/neondb?sslmode=require` |
+| `DB_USERNAME` | ✅ | | Neon user |
+| `DB_PASSWORD` | ✅ | | Neon password |
+| `JWT_SECRET` | ✅ | | Base64 key, ≥ 32 bytes |
+| `AI_SERVICE_URL` | | `http://localhost:5000/api/detect` | |
+| `AI_SERVICE_HEALTH_URL` | | `http://localhost:5000/api/health` | |
+| `CORS_ORIGINS` | | `http://localhost:5173,http://localhost` | Frontend URLs allowed to call the API |
 
-# Database
-DATABASE_URL=sqlite:///data/inventory.db
+### AI service (`ai-service/.env`, optional)
+`CONFIDENCE_THRESHOLD` (default `0.1`), `MODEL_PATH` (default `models/best.pt`).
 
-# Model settings
-MODEL_PATH=./models/best.pt
-CONFIDENCE_THRESHOLD=0.1
+### Frontend (`frontend/.env`, optional)
+`VITE_API_URL` (default `http://localhost:8081/api`).
 
-# CORS
-CORS_ORIGINS=http://localhost:5173
-```
-
-### **Frontend Configuration** (`frontend/.env`)
-```bash
-VITE_API_URL=http://localhost:5000/api
-```
-
----
-
-## 🧪 Testing the System
-
-### **Test Product Detection**
-```bash
-# Using curl
-curl -X POST http://localhost:5000/api/detect \
-  -H "Content-Type: application/json" \
-  -d '{"image": "BASE64_IMAGE_DATA"}'
-```
-
-### **Test Database Queries**
-```bash
-# Get all products
-curl http://localhost:5000/api/products
-
-# Get stats
-curl http://localhost:5000/api/stats
-
-# Health check
-curl http://localhost:5000/api/health
-```
+**Never commit any `.env` file.** They are git-ignored; only the `.env.example` templates are committed.
 
 ---
 
 ## 🐛 Troubleshooting
 
-### **Backend Issues**
+**Backend won't start / can't connect to the database**
+- `DB_URL` must start with `jdbc:postgresql://` and must **not** contain `user:password@`. See [Database (Neon)](#1-database-neon).
+- Neon's free tier sleeps after ~5 minutes idle; the first request after that is a bit slower. That's normal.
 
-**Problem:** `ModuleNotFoundError: No module named 'flask_sqlalchemy'`
-```bash
-# Solution: Install dependencies
-pip install -r requirements.txt
-```
+**`Could not resolve placeholder 'JWT_SECRET'`**: the environment variables aren't reaching Spring. Check `backend/.env` exists and IntelliJ's working directory is `backend`, or set them in the run configuration.
 
-**Problem:** Database errors
-```bash
-# Solution: Reinitialize database
-rm -rf data/inventory.db
-python3 init_db.py
-```
+**`Python was not found; run without arguments to install from the Microsoft Store`**
+- Close and reopen the terminal (or restart IntelliJ) after installing Python.
+- Or turn off the "python.exe" / "python3.exe" aliases in *Settings → Apps → Advanced app settings → App execution aliases*.
 
-**Problem:** Model not found
-```bash
-# Solution: Verify model path
-ls -la models/best.pt
-# Update MODEL_PATH in .env if needed
-```
-### **Path-Related Issues**
+**`ModuleNotFoundError: No module named 'flask'`**: you're using the global Python instead of the venv. Run `.venv\Scripts\python.exe app.py`.
 
-**Problem:** `sqlite3.OperationalError` or `FileNotFoundError` on Flask reloader restart
+**`running scripts is disabled on this system`** (when activating the venv): run once
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
-**Root Cause:** The Flask development server uses a reloader that changes the working directory context, causing relative paths to break.
+**AI service crashes with `Weights only load failed`**: torch is too new. `requirements.txt` pins `torch==2.5.1`; reinstall with `pip install -r requirements.txt`. (PyTorch 2.6+ can't load models saved with ultralytics 8.1.)
 
-**Solution:** The application now uses absolute paths automatically. Ensure these lines are **commented out** in `backend/.env`:
-```bash
-# DATABASE_URL=sqlite:///data/inventory.db  # Relative path - don't use
-# MODEL_PATH=./models/best.pt              # Relative path - don't use
-```
+**Scan says "AI service is not reachable"**: the Python service isn't running (or not on port 5000). Check http://localhost:8081/api/health.
 
-The code in `backend/config.py` will automatically resolve absolute paths for you.
-
-**Verification:**
-```bash
-cd backend
-python3 app.py
-# Should see: 
-# Base Directory: /absolute/path/to/backend
-# Database URI: sqlite:////absolute/path/to/backend/data/inventory.db
-# Model Path: /absolute/path/to/backend/models/best.pt
-```
-### **Frontend Issues**
-
-**Problem:** API connection errors
-```bash
-# Solution: Check backend is running and CORS is configured
-# Verify VITE_API_URL in frontend/.env
-```
-
-**Problem:** npm install fails
-```bash
-# Solution: Clear cache and retry
-npm cache clean --force
-rm -rf node_modules package-lock.json
-npm install
-```
-
----
-
-## 📊 Database Schema
-
-### **Products Table**
-```sql
-CREATE TABLE products (
-    id INTEGER PRIMARY KEY,
-    name VARCHAR(200) UNIQUE NOT NULL,
-    category VARCHAR(100) NOT NULL,
-    class_id INTEGER NOT NULL,
-    count INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    last_updated DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### **Scan History Table**
-```sql
-CREATE TABLE scan_history (
-    id INTEGER PRIMARY KEY,
-    product_id INTEGER NOT NULL,
-    confidence FLOAT NOT NULL,
-    scanned_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-```
+**Frontend keeps sending you back to the login page**: your token expired (24 h) or the backend was restarted with a different `JWT_SECRET`. Just log in again.
 
 ---
 
 ## 🚧 Known Limitations
 
-- **Model Accuracy**: Current model is a proof-of-concept with moderate accuracy (~35-45%). Production deployment would require additional training data and fine-tuning.
-- **Single User**: No authentication system; designed for single-user scenarios
-- **Local Only**: Runs on localhost; deployment configuration needed for production
-- **Image Size**: Limited to 16MB file uploads
-
+- **Model accuracy**: proof-of-concept model with moderate accuracy (~35-45%). Better results need more training data.
+- **One product per scan**: only the most confident detection in an image is counted.
+- **Shared inventory**: all users see and update the same stock; there are no separate stores/teams.
+- **No admin UI**: admin endpoints exist in the API but there is no admin page in the frontend yet.
 
 ---
-
 
 ## 📸 Screenshots
 
 ### Dashboard
 ![Dashboard](screenshots/dashboard.png)
-*Real-time inventory statistics and analytics*
 
 ### Product Scanning
 ![Scanning](screenshots/scanning.png)
-*AI-powered product detection interface*
 
 ### Database View
 ![Database](screenshots/database.png)
-*Comprehensive inventory management*
 
 ---
 
 ## 💡 About This Project
 
-This project was built as a demonstration of:
-- Full-stack web development (React + Flask)
-- Machine learning deployment (YOLOv8)
-- Database design and management
-- RESTful API design
-- Modern development practices
+Started as a Flask + React project, then migrated to a **Spring Boot backend** with a separate **Python AI microservice**. It demonstrates:
+- REST API design with Spring Boot, Spring Data JPA and Spring Security (JWT)
+- Splitting an ML model into its own service
+- Cloud PostgreSQL (Neon)
+- Full-stack integration with React
+- Containerisation with Docker Compose

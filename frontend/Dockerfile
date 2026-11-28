@@ -1,21 +1,24 @@
-# Build stage
-FROM node:18-alpine as build
+# ---------- Stage 1: build the React app ----------
+FROM node:20-alpine AS build
 
 WORKDIR /app
 
-# Copy package files
+# Copy package files and install dependencies (cached while package-lock.json doesn't change)
 COPY package.json package-lock.json ./
-
-# Install dependencies
 RUN npm ci
 
 # Copy source code
 COPY . .
 
+# Vite puts this URL into the built JS. "/api" = same server as the page;
+# nginx (below) forwards /api to the Spring Boot container
+ARG VITE_API_URL=/api
+ENV VITE_API_URL=$VITE_API_URL
+
 # Build for production
 RUN npm run build
 
-# Production stage
+# ---------- Stage 2: serve the built files with nginx ----------
 FROM nginx:alpine
 
 # Copy built assets from build stage

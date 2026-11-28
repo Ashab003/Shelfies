@@ -1,0 +1,6 @@
+# Don't copy the local virtualenv (Windows binaries, ~1 GB) or secrets into the image
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
