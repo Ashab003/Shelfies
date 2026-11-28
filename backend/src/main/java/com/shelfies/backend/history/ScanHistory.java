@@ -26,7 +26,9 @@ public class ScanHistory {
     private Product product;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "USER_ID")   // nullable for now: the frontend has no login yet, so scans can be anonymous
+    //new scans always have a user. Stays nullable because
+    //deleting a user keeps their old scans and sets USER_ID to null (UserService.deleteUser)
+    @JoinColumn(name = "USER_ID")
     private User user;
 
     @Column(name = "CONFIDENCE", nullable = false)

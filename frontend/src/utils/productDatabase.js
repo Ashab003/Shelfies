@@ -123,7 +123,5 @@ export function getCategoryFromClassId(classId) {
   return 'Uncategorized';
 }
 
-// Auto-initialize on module load
-initializeProducts().catch(error => {
-  console.warn('Could not load initial products. Backend may not be running.', error.message);
-});
+// Products are no longer loaded automatically when this file is imported:
+// the backend now needs a login token, so App.jsx calls initializeProducts() after login.

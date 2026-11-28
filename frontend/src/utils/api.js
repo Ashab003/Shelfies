@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getToken, clearToken } from './auth';
 
 // Get API URL from environment variable or use default (Spring Boot backend on 8081)
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api';
@@ -23,10 +24,14 @@ function getErrorMessage(error, fallback) {
   return fallback;
 }
 
-// Add request interceptor for debugging
+// Before every request: log it, and attach the JWT if we are logged in
 apiClient.interceptors.request.use(
   (config) => {
     console.log(`API Request: ${config.method.toUpperCase()} ${config.url}`);
+    const token = getToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     return config;
   },
   (error) => {
@@ -35,7 +40,8 @@ apiClient.interceptors.request.use(
   }
 );
 
-// Add response interceptor for debugging
+// After every response: log it. A 401 means our token is expired/revoked -> go back to login.
+// (Not for the login request itself: there a 401 just means "wrong password")
 apiClient.interceptors.response.use(
   (response) => {
     console.log(`API Response: ${response.config.url}`, response.data);
@@ -43,6 +49,10 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     console.error('API Response Error:', error.response?.data || error.message);
+    const isLoginRequest = error.config?.url?.includes('/auth/login');
+    if (error.response?.status === 401 && !isLoginRequest && getToken()) {
+      clearToken();
+    }
     return Promise.reject(error);
   }
 );
@@ -51,6 +61,41 @@ apiClient.interceptors.response.use(
  * API methods
  */
 export const api = {
+  // ---------------- AUTH ----------------
+
+  // Logs in with username or email; returns { token, message }
+  login: async (usernameOrEmail, password) => {
+    try {
+      const response = await apiClient.post('/auth/login', { usernameOrEmail, password });
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Login failed'));
+    }
+  },
+
+  // Creates a new account; returns the created user (without password)
+  register: async ({ fullName, username, email, password }) => {
+    try {
+      const response = await apiClient.post('/auth/register-user', { fullName, username, email, password });
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Sign up failed'));
+    }
+  },
+
+  // Returns { fullName } of the logged-in user
+  getCurrentUser: async () => {
+    const response = await apiClient.get('/auth/me');
+    return response.data;
+  },
+
+  // Revokes the token on the backend
+  logout: async () => {
+    await apiClient.post('/auth/logout');
+  },
+
+  // ---------------- APP ----------------
+
   /**
    * Detect product from image
    * @param {string} imageData - Base64 encoded image data

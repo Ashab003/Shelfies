@@ -46,12 +46,9 @@ public class SpringSecurity {
                                 "/api/auth/login",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
-                                "/api/products/**",
-                                "/api/ai/**",
-                                "/api/history/**",
-                                "/api/stats",
                                 "/api/health"
                         ).permitAll()
+                        //everything else (products, scanning, history, stats, users) needs a valid JWT
                         .anyRequest().authenticated()
                 )
 
