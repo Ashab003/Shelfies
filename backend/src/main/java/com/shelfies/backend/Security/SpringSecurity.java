@@ -39,6 +39,8 @@ public class SpringSecurity {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
+                                //Spring forwards crashes to /error; if it's protected, every crash looks like a 401
+                                "/error",
                                 "/actuator/**",
                                 "/api/auth/register-user",
                                 "/api/auth/login",

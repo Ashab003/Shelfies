@@ -22,9 +22,9 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public List<ProductResponseDTO> getAllProducts(String category, String search) {
 
-        //treat empty strings like "not given" (e.g. /api/products?category=)
-        String categoryFilter = (category == null || category.isBlank()) ? null : category;
-        String searchFilter = (search == null || search.isBlank()) ? null : search.trim();
+        //"not given" becomes an empty string, which the query treats as "no filter"
+        String categoryFilter = (category == null) ? "" : category.trim();
+        String searchFilter = (search == null) ? "" : search.trim();
 
         return productRepository.searchProducts(categoryFilter, searchFilter)
                 .stream()

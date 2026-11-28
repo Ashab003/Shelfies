@@ -10,11 +10,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByName(String name);
 
-    // Products filtered by category and/or name search (a null filter is ignored), newest first
+    // Products filtered by category and/or name search, newest first.
     @Query("""
         SELECT p FROM Product p
-        WHERE (:category IS NULL OR p.category = :category)
-          AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))
+        WHERE (:category = '' OR p.category = :category)
+          AND LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))
         ORDER BY p.lastUpdated DESC
     """)
     List<Product> searchProducts(String category, String search);

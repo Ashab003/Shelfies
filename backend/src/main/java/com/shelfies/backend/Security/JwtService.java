@@ -15,6 +15,7 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Service
@@ -92,7 +93,11 @@ public class JwtService {
                 //subject -> main entity this token is about, using username here
                 .setSubject(userDetails.getUsername())
 
-                //stamping the token with exact millisecond it was made in
+                //unique id (jti) for every token. JWT dates only have second precision, so two logins
+                //in the same second used to produce the SAME token string, 2 equal rows in the TOKEN
+                .setId(UUID.randomUUID().toString())
+
+                //stamping the token with the time it was made (stored in whole seconds)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
 
                 //setting the expiration of token
